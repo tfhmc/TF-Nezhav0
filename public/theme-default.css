@@ -1,0 +1,592 @@
+.nezha-root {
+  font-size: 14px !important;
+  font-family: "Lato", "Helvetica Neue", Arial, Helvetica, sans-serif !important;
+}
+
+@media only screen and (max-width: 767px) {
+  .ui.card > .content > .header:not(.ui),
+  .ui.cards > .card > .content > .header:not(.ui) {
+    margin-top: 0.4em !important;
+  }
+
+  .ui.menu .item > img:not(.ui) {
+    width: 2.2rem;
+  }
+
+  .ui.menu .item:before {
+    width: 0.5px;
+  }
+
+  .ui.menu .item {
+    padding: 0.9rem 0.55rem;
+  }
+
+  .ui.large.menu {
+    font-size: 1rem;
+  }
+
+  .nb-menu .brand-title {
+    max-width: 128px;
+    font-size: 0.95rem;
+  }
+}
+
+i.icon {
+  color: #000;
+  width: 1.2em !important;
+}
+
+i.fi {
+  width: 0.9em;
+  margin: 0 6px 0 2px;
+}
+
+td {
+  word-wrap: break-word;
+  word-break: break-all;
+}
+
+.nb-container {
+  padding-top: 75px;
+  min-height: 100vh;
+  padding-bottom: 65px;
+  margin-bottom: -47px;
+}
+
+.nezha-initial-loader {
+  min-height: calc(100vh - 180px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.nezha-initial-loader-inner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+}
+
+.nezha-spinner {
+  width: 44px;
+  height: 44px;
+  border: 4px solid #d6d6d6;
+  border-top-color: #0a94f2;
+  border-radius: 50%;
+  animation: nezha-loading-spin 0.85s linear infinite;
+}
+
+.nezha-loading-text {
+  font-size: 1rem;
+  color: #222;
+}
+
+@keyframes nezha-loading-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.ui.container {
+  width: 95%;
+  max-width: 1680px !important;
+}
+
+#app .ui.fluid.accordion {
+  margin-bottom: 1rem;
+}
+
+.login.nb-container {
+  display: flex;
+  align-items: center;
+  padding-top: unset;
+}
+
+.login.nb-container > .grid {
+  width: 100%;
+  margin: 0 auto;
+}
+
+.login.nb-container > .grid .column {
+  max-width: 450px;
+}
+
+.ui.menu .item-right:before {
+  width: 0;
+}
+
+.nb-menu .brand-title {
+  font-weight: 700;
+  letter-spacing: 0.2px;
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.status.cards .flag {
+  margin-right: 0 !important;
+}
+
+.status.cards .header > .info.icon {
+  float: right;
+  margin-right: 0;
+}
+
+.status.cards .server-title-row {
+  display: flex;
+  align-items: flex-start;
+  min-width: 0;
+  gap: 4px;
+}
+
+.status.cards .server-name-text {
+  flex: 0 1 auto;
+  min-width: 0;
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.status.cards .server-name-wrap {
+  display: inline-flex;
+  align-items: center;
+  align-content: flex-start;
+  flex-wrap: wrap;
+  row-gap: 3px;
+  gap: 4px;
+  min-width: 0;
+  flex: 1 1 auto;
+  max-width: calc(100% - 2.2em);
+}
+
+.status.cards .server-tags-wrap {
+  display: inline-flex;
+  align-items: center;
+  align-content: flex-start;
+  flex-wrap: wrap;
+  gap: 4px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.status.cards .server-tag-item {
+  display: inline-flex;
+  align-items: center;
+  max-width: none;
+  padding: 0 0.45em;
+  border-radius: 0.7em;
+  background: #eaf4ff;
+  border: 1px solid #c7dcfb;
+  color: #1f5ea7;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.5;
+  white-space: nowrap;
+  overflow: visible;
+  text-overflow: clip;
+  font-family: "Lato", "Helvetica Neue", Arial, Helvetica, sans-serif;
+  unicode-bidi: plaintext;
+}
+
+.status.cards .server-tag-item.tag-tone-0 {
+  background: #eaf4ff;
+  border-color: #c7dcfb;
+  color: #1f5ea7;
+}
+
+.status.cards .server-tag-item.tag-tone-1 {
+  background: #edf9f3;
+  border-color: #bdebd0;
+  color: #1f7a4f;
+}
+
+.status.cards .server-tag-item.tag-tone-2 {
+  background: #fff3e8;
+  border-color: #ffd4ae;
+  color: #a6521a;
+}
+
+.status.cards .server-tag-item.tag-tone-3 {
+  background: #f4efff;
+  border-color: #d9cbff;
+  color: #5b47a8;
+}
+
+.status.cards .server-tag-item.tag-tone-4 {
+  background: #ffeef2;
+  border-color: #ffc8d5;
+  color: #b33a62;
+}
+
+.status.cards .server-tag-item.tag-tone-5 {
+  background: #eef7ff;
+  border-color: #b9defa;
+  color: #135f9a;
+}
+
+.status.cards .server-tag-item.tag-tone-symbol {
+  background: #f3f4f6;
+  border-color: #d1d5db;
+  color: #4b5563;
+}
+
+.status.cards .server-title-row > .info.icon {
+  margin-left: auto !important;
+  flex: 0 0 auto;
+}
+
+.ui.grid {
+  margin-bottom: -0.5em;
+}
+
+.ui.card > .content > .header:not(.ui),
+.ui.cards > .card > .content > .header:not(.ui) {
+  line-height: 1em;
+}
+
+.status.cards .wide.column {
+  padding-top: 0 !important;
+  padding-bottom: 0 !important;
+  height: 2.3rem !important;
+}
+
+.status.cards .wide.column:nth-child(1) {
+  margin-top: 1.2rem !important;
+}
+
+.status.cards .wide.column:nth-child(2) {
+  margin-top: 1.2rem !important;
+}
+
+.status.cards .three.wide.column {
+  text-align: center;
+  width: 22% !important;
+  white-space: nowrap;
+  word-break: keep-all;
+}
+
+.status.cards .thirteen.wide.column {
+  width: 78% !important;
+  padding-left: 0;
+  white-space: nowrap;
+}
+
+.status.cards .description {
+  padding-bottom: 0 !important;
+}
+
+.status.cards .flag {
+  margin-right: 0.5rem !important;
+}
+
+.status.cards .header > .info.icon {
+  float: right;
+  margin-right: 0 !important;
+}
+
+.ui.popup:before {
+  display: none;
+}
+
+.closePopup {
+  color: rgb(10, 148, 242) !important;
+  position: absolute;
+  top: 7px;
+  right: 10px;
+  cursor: pointer;
+  z-index: 9999;
+}
+
+.temp-detail {
+  cursor: pointer;
+}
+
+.ui.content {
+  margin: 0 !important;
+  padding: 1em !important;
+}
+
+.status.cards .ui.content.popup {
+  min-width: calc(100%) !important;
+  line-height: 2rem !important;
+  border-radius: 5px !important;
+  border: 1px solid transparent !important;
+  font-family: Arial, Helvetica, sans-serif !important;
+  max-height: 72vh;
+  overflow-y: auto;
+  z-index: 10000 !important;
+}
+
+.status.cards .outline.icon {
+  margin-right: 1px !important;
+}
+
+.status.cards .bi-arrow-down-circle-fill,
+.status.cards .bi-arrow-up-circle-fill {
+  font-size: 1rem;
+  color: #111;
+  vertical-align: middle;
+  margin-right: 2px;
+}
+
+.ui.progress .bar {
+  min-width: 1.8em !important;
+  border-radius: 5px !important;
+  line-height: 1.65em !important;
+  text-align: right;
+  padding-right: 0.4em;
+  color: rgba(255, 255, 255, 0.7);
+  font-weight: 700;
+  max-width: 100% !important;
+}
+
+.service-status .delay-today {
+  display: flex;
+  align-items: center;
+}
+
+.service-status .delay-today > i {
+  display: inline-block;
+  width: 1.2em;
+  height: 1.2em;
+  border-radius: 0.6em;
+  background-color: grey;
+  margin-right: 0.3em;
+}
+
+.service-status .danger {
+  background-color: crimson !important;
+}
+
+.service-status .good {
+  background-color: rgb(10, 148, 242) !important;
+}
+
+.service-status .warning {
+  background-color: orange !important;
+}
+
+.nezha-primary-btn {
+  background-color: #0338d6 !important;
+  color: white !important;
+}
+
+.nezha-primary-font {
+  color: #0338d6 !important;
+}
+
+.nezha-secondary-font {
+  height: 1em;
+  color: rgb(10, 148, 242) !important;
+}
+
+.ui-alerts.top-center {
+  z-index: 99999999;
+}
+
+html[nz-theme="dark"] body {
+  background-color: #121212 !important;
+  color: #fff !important;
+}
+
+html[nz-theme="dark"] .status.cards .server-tag-item {
+  background: #2f3a4c;
+  border-color: #4f6689;
+  color: #d8e7ff;
+}
+
+html[nz-theme="dark"] .status.cards .server-tag-item.tag-tone-0 {
+  background: #2e4a72;
+  border-color: #5e86c7;
+  color: #dbeafe;
+}
+
+html[nz-theme="dark"] .status.cards .server-tag-item.tag-tone-1 {
+  background: #234f46;
+  border-color: #3c8274;
+  color: #d1fae5;
+}
+
+html[nz-theme="dark"] .status.cards .server-tag-item.tag-tone-2 {
+  background: #5a3e23;
+  border-color: #a2682f;
+  color: #ffedd5;
+}
+
+html[nz-theme="dark"] .status.cards .server-tag-item.tag-tone-3 {
+  background: #493760;
+  border-color: #7f5aa8;
+  color: #ede9fe;
+}
+
+html[nz-theme="dark"] .status.cards .server-tag-item.tag-tone-4 {
+  background: #5a2f4a;
+  border-color: #9f4d7c;
+  color: #ffe4ed;
+}
+
+html[nz-theme="dark"] .status.cards .server-tag-item.tag-tone-5 {
+  background: #1f4d57;
+  border-color: #3f7d8b;
+  color: #dcf6ff;
+}
+
+html[nz-theme="dark"] .status.cards .server-tag-item.tag-tone-symbol {
+  background: #3b3f48;
+  border-color: #666b77;
+  color: #e5e7eb;
+}
+
+html[nz-theme="dark"] .nezha-spinner {
+  border-color: #3b3b3b;
+  border-top-color: #56b8ff;
+}
+
+html[nz-theme="dark"] .nezha-loading-text {
+  color: #fff;
+}
+
+html[nz-theme="dark"] .ui.menu {
+  background-color: #282828 !important;
+}
+
+html[nz-theme="dark"] .ui.menu * {
+  color: #fff !important;
+}
+
+html[nz-theme="dark"] .accordion {
+  background-color: #282828 !important;
+}
+
+html[nz-theme="dark"] .accordion .title {
+  color: #fff !important;
+}
+
+html[nz-theme="dark"] .ui.card {
+  background-color: #3f3f3f !important;
+  border: none !important;
+  box-shadow: none !important;
+}
+
+html[nz-theme="dark"] .header {
+  color: #fff !important;
+}
+
+html[nz-theme="dark"] .description {
+  color: #fff !important;
+}
+
+html[nz-theme="dark"] .icon {
+  color: #fff !important;
+}
+
+html[nz-theme="dark"] .status.cards .bi-arrow-down-circle-fill,
+html[nz-theme="dark"] .status.cards .bi-arrow-up-circle-fill {
+  color: #fff;
+}
+
+html[nz-theme="dark"] .ui.popup {
+  background-color: #575757 !important;
+  color: #fff !important;
+}
+
+html[nz-theme="dark"] .ui.table {
+  background-color: #282828 !important;
+  color: #fff !important;
+}
+
+html[nz-theme="dark"] .ui thead th {
+  background-color: #3f3f3f !important;
+  color: #fff !important;
+}
+
+html[nz-theme="dark"] .ui.buttons .button {
+  background-color: #3f3f3f !important;
+  color: #fff !important;
+}
+
+html[nz-theme="dark"] .ui.modal {
+  background-color: #282828 !important;
+}
+
+html[nz-theme="dark"] .ui.modal * {
+  color: #fff !important;
+}
+
+html[nz-theme="dark"] textarea,
+html[nz-theme="dark"] input,
+html[nz-theme="dark"] select,
+html[nz-theme="dark"] .dropdown {
+  background-color: #3f3f3f !important;
+  color: #fff !important;
+}
+
+html[nz-theme="dark"] .ui.message {
+  background-color: unset !important;
+}
+
+html[nz-theme="dark"] .ui.dropdown .menu {
+  background-color: #575757 !important;
+  color: #fff !important;
+}
+
+html[nz-theme="dark"] .ui.modal > .header {
+  background-color: #3f3f3f !important;
+}
+
+html[nz-theme="dark"] .ui.modal > .content {
+  background-color: #282828 !important;
+}
+
+html[nz-theme="dark"] .ui.modal > .actions {
+  background-color: #3f3f3f !important;
+}
+
+html[nz-theme="dark"] #alert {
+  background-color: #3f3f3f !important;
+  color: #fff !important;
+}
+
+html[nz-theme="dark"] .ui.form .field > label {
+  color: unset !important;
+}
+
+html[nz-theme="dark"] .ui.segment {
+  background-color: #3f3f3f !important;
+}
+
+html[nz-theme="dark"] .ui.segment textarea,
+html[nz-theme="dark"] input,
+html[nz-theme="dark"] select,
+html[nz-theme="dark"] .dropdown {
+  background-color: #575757 !important;
+  color: #fff !important;
+}
+
+html[nz-theme="dark"] form label {
+  color: #fff !important;
+}
+
+html[nz-theme="dark"] .ui.inverted.segment {
+  background-color: #121212 !important;
+}
+
+html[nz-theme="dark"] .ui.inverted.segment * {
+  color: #8b8b8b !important;
+}
+
+html[nz-theme="dark"] .menu .dropdown {
+  background-color: #282828 !important;
+  color: #fff !important;
+}
+
+html[nz-theme="dark"] .ui.menu .ui.dropdown .menu > .item {
+  color: #fff !important;
+}
+
+html[nz-theme="dark"] .login .ui.message {
+  color: #8b8b8b !important;
+}

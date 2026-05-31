@@ -1,0 +1,427 @@
+﻿import { useEffect, useRef } from "react";
+
+declare global {
+  interface Window {
+    Vue: any;
+    echarts: any;
+    $: any;
+    __nezhaVue?: any;
+  }
+}
+
+const loadAsset = (tag: "script" | "link", attrs: Record<string, string>) => {
+  const key = `${tag}:${Object.values(attrs).join("|")}`;
+  if (document.querySelector(`[data-nezha="${key}"]`)) return Promise.resolve();
+  return new Promise<void>((resolve, reject) => {
+    const el = document.createElement(tag);
+    Object.entries(attrs).forEach(([k, v]) => el.setAttribute(k, v));
+    el.setAttribute("data-nezha", key);
+    if (tag === "script") {
+      (el as HTMLScriptElement).onload = () => resolve();
+      (el as HTMLScriptElement).onerror = () => reject(new Error(`failed: ${attrs.src}`));
+    } else {
+      resolve();
+    }
+    document.head.appendChild(el);
+  });
+};
+
+const TEMPLATE = `
+<div>
+  <div class="ui large top fixed menu nb-menu" style="z-index:9999999;">
+    <div class="ui container">
+      <a class="item" href="/"><img src="/favicon.ico"></a>
+      <a class='item' href="/"><i class="home icon"></i>首页</a>
+      <template v-if="isMobile">
+        <div class="item ui dropdown" :class="{ simple: !isMobile }">
+          <div class="text"><i class="bi bi-gear-wide-connected icon" style="margin-right:3px;"></i>Feature<i class="dropdown icon" style="margin-right:0px;"></i></div>
+          <div class="menu">
+            <a href="/service" class="item"><i class="rss icon"></i>Services</a>
+            <a href="/network" class="item"><i class="bi bi-hdd-network icon"></i>Network</a>
+          </div>
+        </div>
+      </template>
+      <template v-else>
+        <a href="/service" class='item'><i class="rss icon"></i>Services</a>
+        <a href="/network" class="item"><i class="bi bi-hdd-network icon"></i>Network</a>
+      </template>
+      <template v-if="me">
+        <div class="item right item-right ui simple dropdown">
+          <div class="text"><i class="user icon" style="margin-right:3px"></i>@#me#@<i class="dropdown icon"></i></div>
+          <div class="menu">
+            <a class="item" href="/admin"><i class="terminal icon"></i>管理后台</a>
+            <a class="item" href="/api/logout"><i class="logout icon"></i>注销</a>
+          </div>
+        </div>
+      </template>
+      <template v-else>
+        <a href="/admin" class="item right item-right" style="padding-right:1.2rem"><i class="sign-in icon"></i>登录</a>
+      </template>
+    </div>
+  </div>
+
+  <div class="nb-container" v-if="page==='home'">
+    <div class="ui container">
+      <template v-if="groups">
+        <div class="ui styled fluid accordion" v-for="group in groups" :key="group.Tag||'default'">
+          <div class="active title"><i class="dropdown icon"></i>@#(group.Tag!==''?group.Tag:'默认')#@</div>
+          <div class="active content">
+            <div class="ui four stackable status cards">
+              <div v-for="server in group.data" :key="server.ID" :id="server.ID" class="ui card">
+                <div class="content" v-if="server.Host" style="margin-top: 10px; padding-bottom: 5px">
+                  <div class="header">
+                    <span style="margin-right:6px">@#server.Host.Region#@</span>
+                    <i v-if='isWindowsPlatform(server.Host.Platform)' class="windows icon"></i>
+                    <i v-else-if='getFontLogoClass(server.Host.Platform) == "" && server.State.Uptime > 0' class="fl-tux"></i>
+                    <i v-else :class="'fl-' + getFontLogoClass(server.Host.Platform)"></i>
+                    @#server.Name + (server.live?'':'[离线]')#@
+                    <i @click="togglePopup($event, server.ID)" :id="'info-'+server.ID" aria-expanded="false" class="nezha-secondary-font info circle icon"></i>
+                    <div class="ui content popup" :id="'popup-'+server.ID" :class="{ 'visible': isActive(server.ID) }" style="margin-bottom: 0;">
+                      <i class="closePopup window close icon" @click="closePopup(server.ID)"></i>
+                      平台: @#server.Host.OS#@ [<span v-if="server.Host.Virtualization">@#server.Host.Virtualization#@:</span>@#server.Host.Arch#@]<br />
+                      CPU: @#server.Host.CPU#@<br />
+                      <template v-if="server.Host.GPU && server.Host.GPU!=='None'">GPU: @#server.Host.GPU#@<br /></template>
+                      硬盘已用: @#formatByteSize(server.State.DiskUsed)#@/@#formatByteSize(server.Host.DiskTotal)#@<br />
+                      内存已用: @#formatByteSize(server.State.MemUsed)#@/@#formatByteSize(server.Host.MemTotal)#@<br />
+                      交换已用: <template v-if="server.Host.SwapTotal===0">OFF</template><template v-else>@#formatByteSize(server.State.SwapUsed)#@/@#formatByteSize(server.Host.SwapTotal)#@</template><br />
+                      网络传输: <i class="arrow alternate circle down outline icon"></i>@#formatByteSize(server.State.NetInTransfer)#@ <i class="arrow alternate circle up outline icon"></i>@#formatByteSize(server.State.NetOutTransfer)#@<br />
+                      负载: @#toFixed2(server.State.Load1)#@/@#toFixed2(server.State.Load5)#@/@#toFixed2(server.State.Load15)#@<br />
+                      进程数: @#server.State.ProcessCount#@<br />
+                      连接数: TCP @#server.State.TcpConnCount#@ / UDP @#server.State.UdpConnCount#@<br />
+                      启动时间: @#new Date((Date.now()/1000-server.State.Uptime)*1000).toLocaleString()#@<br />
+                      最后活跃: @#new Date(server.LastActive).toLocaleString()#@<br />
+                      <div class="chartbox" :ref="'chart'+server.ID" style="width:100%;height:auto;margin-bottom:2px;"></div>
+                    </div>
+                    <div class="ui divider" style="margin-bottom: 5px"></div>
+                  </div>
+                  <div class="description">
+                    <div class="ui grid">
+                      <div class="three wide column">CPU</div><div class="thirteen wide column"><div :class="formatPercent(server.live,server.State.CPU,100).class"><div class="bar" :style="formatPercent(server.live,server.State.CPU,100).style"><small>@#parseInt(server.State.CPU?server.State.CPU:0)#@%</small></div></div></div>
+                      <div class="three wide column">内存</div><div class="thirteen wide column"><div :class="formatPercent(server.live,server.State.MemUsed,server.Host.MemTotal).class"><div class="bar" :style="formatPercent(server.live,server.State.MemUsed,server.Host.MemTotal).style"><small>@#parseInt(server.Host.MemTotal?server.State.MemUsed/server.Host.MemTotal*100:0)#@%</small></div></div></div>
+                      <div class="three wide column">交换</div><div class="thirteen wide column"><div :class="formatPercent(server.live,server.State.SwapUsed,server.Host.SwapTotal||1).class"><div class="bar" :style="formatPercent(server.live,server.State.SwapUsed,server.Host.SwapTotal||1).style"><small v-if="server.Host.SwapTotal===0">OFF</small><small v-else>@#parseInt(server.State.SwapUsed/server.Host.SwapTotal*100)#@%</small></div></div></div>
+                      <div class="three wide column">硬盘</div><div class="thirteen wide column"><div :class="formatPercent(server.live,server.State.DiskUsed,server.Host.DiskTotal).class"><div class="bar" :style="formatPercent(server.live,server.State.DiskUsed,server.Host.DiskTotal).style"><small>@#parseInt(server.Host.DiskTotal?server.State.DiskUsed/server.Host.DiskTotal*100:0)#@%</small></div></div></div>
+                      <div class="three wide column">网速</div><div class="thirteen wide column"><i class="arrow alternate circle down outline icon"></i>@#formatByteSize(server.State.NetInSpeed)#@/s <i class="arrow alternate circle up outline icon"></i>@#formatByteSize(server.State.NetOutSpeed)#@/s</div>
+                      <div class="three wide column">流量</div><div class="thirteen wide column"><i class="arrow circle down icon"></i>@#formatByteSize(server.State.NetInTransfer)#@ <i class="arrow circle up icon"></i>@#formatByteSize(server.State.NetOutTransfer)#@</div>
+                      <div class="three wide column">配置</div><div class="thirteen wide column"><i class="bi bi-cpu-fill" style="font-size:1.1rem;color:#4a86e8"></i>@#server.Host.Cores#@ Cores <i class="bi bi-memory" style="font-size:1.1rem;color:#00ac0d"></i>@#getK2Gb(server.Host.MemTotal)#@ <i class="bi bi-hdd" style="font-size:1.1rem;color:#e41e10"></i>@#getK2Gb(server.Host.DiskTotal)#@</div>
+                      <div class="three wide column">负载</div><div class="thirteen wide column"><i class="bi bi-activity" style="font-size:1.1rem;color:#e41e10"></i>@#toFixed2(server.State.Load1)#@ | @#toFixed2(server.State.Load5)#@ | @#toFixed2(server.State.Load15)#@</div>
+                      <div class="three wide column">运行时间</div><div class="thirteen wide column"><i class="clock icon"></i>@#secondToDate(server.State.Uptime)#@</div>
+                    </div>
+                  </div>
+                </div>
+                <div class="content" v-else><p>@#server.Name#@</p><p>服务器已离线</p></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </template>
+    </div>
+  </div>
+
+  <div class="nb-container" v-if="page==='network'">
+    <div class="ui container"><div class="service-status"><table class="ui celled table"><button class="ui nezha-primary-btn button" v-for="server in servers" style="margin-top:3px" @click="redirectNetwork(server.ID)">@#server.Name#@ &nbsp;@#server.Host.Region#@</button></table></div></div>
+    <div class="ui container"><div ref="chartDom" style="margin-top:15px;height:auto;overflow:hidden"></div></div>
+  </div>
+
+  <div class="nb-container" v-if="page==='service'"><div class="ui container"><div class="ui message">服务监控功能在 Komari 主题中暂不支持</div></div></div>
+
+  <div class="ui inverted vertical footer segment"><div class="ui center aligned is-size-7 container"><b>© <a style="color:white" href="/">@#sitename#@</a></b> | <small>Powered by <a href="https://github.com/komari-monitor/komari" style="color:white" target="_blank">Komari Monitor</a>.</small></div></div>
+</div>
+`;
+
+const NezhaThemePage = () => {
+  const rootRef = useRef<HTMLDivElement | null>(null);
+  const location = useLocation();
+
+  useEffect(() => {
+    let disposed = false;
+    const boot = async () => {
+      document.documentElement.setAttribute("nz-theme", window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+      await loadAsset("link", { rel: "stylesheet", href: "https://unpkg.com/semantic-ui@2.4.0/dist/semantic.min.css" });
+      await loadAsset("link", { rel: "stylesheet", href: "https://unpkg.com/font-logos@0.17.0/assets/font-logos.css" });
+      await loadAsset("link", { rel: "stylesheet", href: "https://unpkg.com/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" });
+      await loadAsset("link", { rel: "stylesheet", href: "https://unpkg.com/flag-icons@7.2.3/css/flag-icons.min.css" });
+      await loadAsset("script", { src: "https://unpkg.com/jquery@3.7.1/dist/jquery.min.js" });
+      await loadAsset("script", { src: "https://unpkg.com/semantic-ui@2.4.0/dist/semantic.min.js" });
+      await loadAsset("script", { src: "https://unpkg.com/vue@2.6.14/dist/vue.min.js" });
+      await loadAsset("script", { src: "https://unpkg.com/echarts@5.5.0/dist/echarts.min.js" });
+
+      if (disposed || !rootRef.current) return;
+      rootRef.current.innerHTML = TEMPLATE;
+
+      if (window.__nezhaVue?.$destroy) {
+        window.__nezhaVue.$destroy();
+        window.__nezhaVue = undefined;
+      }
+
+      const page = location.pathname === "/network" ? "network" : location.pathname === "/service" ? "service" : "home";
+      const vm = new window.Vue({
+        el: rootRef.current.firstElementChild,
+        delimiters: ["@#", "#@"],
+        data: {
+          page,
+          sitename: "Komari Monitor",
+          me: "",
+          isMobile: window.innerWidth <= 768,
+          servers: [],
+          groups: [],
+          cache: [],
+          chartDataList: [],
+          activePopup: null,
+          chartDom: null,
+          myChart: null,
+        },
+        created() {
+          fetch("/api/public").then((r) => r.json()).then((x) => { this.sitename = x?.data?.sitename || "Komari Monitor"; }).catch(() => {});
+          fetch("/api/me").then((r) => r.json()).then((x) => { this.me = x?.data?.username || x?.data?.name || ""; }).catch(() => {});
+          this.initNodes().then(() => {
+            if (this.page === "home") this.connect();
+            if (this.page === "network" && this.servers.length > 0) this.redirectNetwork(this.servers[0].ID);
+          });
+        },
+        mounted() {
+          setTimeout(() => {
+            window.$(".ui.accordion").accordion({ exclusive: false });
+            window.$(".ui.dropdown").dropdown();
+            document.addEventListener("click", this.onGlobalClick, true);
+          }, 0);
+        },
+        beforeDestroy() {
+          document.removeEventListener("click", this.onGlobalClick, true);
+          if (this.myChart) this.myChart.dispose();
+        },
+        methods: {
+          async initNodes() {
+            const arr = await fetch("/api/nodes").then((r) => r.json()).catch(() => []);
+            this.servers = (Array.isArray(arr) ? arr : []).map((n) => ({
+              ID: n.uuid,
+              Name: n.name,
+              Tag: n.group || "",
+              Host: {
+                Region: n.region || "",
+                Platform: String(n.os || "").toLowerCase().split(" ")[0],
+                OS: n.os || "",
+                Virtualization: n.virtualization || "",
+                Arch: n.arch || "",
+                CPU: n.cpu_name || "",
+                Cores: n.cpu_cores || 0,
+                GPU: n.gpu_name || "",
+                MemTotal: n.mem_total || 0,
+                SwapTotal: n.swap_total || 0,
+                DiskTotal: n.disk_total || 0,
+              },
+              State: {
+                CPU: 0, MemUsed: 0, SwapUsed: 0, DiskUsed: 0,
+                NetInSpeed: 0, NetOutSpeed: 0, NetInTransfer: 0, NetOutTransfer: 0,
+                Load1: 0, Load5: 0, Load15: 0, TcpConnCount: 0, UdpConnCount: 0, Uptime: 0, ProcessCount: 0,
+              },
+              LastActive: new Date().toISOString(),
+              live: false,
+            }));
+            this.group();
+          },
+          connect() {
+            const wsProtocol = window.location.protocol === "https:" ? "wss" : "ws";
+            const ws = new WebSocket(`${wsProtocol}://${window.location.host}/api/clients`);
+            ws.onopen = () => {
+              ws.send("get");
+              this.__interval = setInterval(() => ws.send("get"), 5000);
+            };
+            ws.onmessage = (evt) => {
+              const payload = JSON.parse(evt.data || "{}");
+              const online = payload?.data?.online || [];
+              const states = payload?.data?.data || {};
+              for (let i = 0; i < this.servers.length; i++) {
+                const ns = this.servers[i];
+                const st = states[ns.ID];
+                ns.live = online.includes(ns.ID);
+                if (st) {
+                  ns.State.CPU = st.cpu?.usage || 0;
+                  ns.State.MemUsed = st.ram?.used || 0;
+                  ns.State.SwapUsed = st.swap?.used || 0;
+                  ns.State.DiskUsed = st.disk?.used || 0;
+                  ns.State.NetInSpeed = st.network?.down || 0;
+                  ns.State.NetOutSpeed = st.network?.up || 0;
+                  ns.State.NetInTransfer = st.network?.totalDown || 0;
+                  ns.State.NetOutTransfer = st.network?.totalUp || 0;
+                  ns.State.Load1 = st.load?.load1 || 0;
+                  ns.State.Load5 = st.load?.load5 || 0;
+                  ns.State.Load15 = st.load?.load15 || 0;
+                  ns.State.TcpConnCount = st.connections?.tcp || 0;
+                  ns.State.UdpConnCount = st.connections?.udp || 0;
+                  ns.State.Uptime = st.uptime || 0;
+                  ns.State.ProcessCount = st.process || 0;
+                  ns.LastActive = st.updated_at || new Date().toISOString();
+                }
+              }
+              this.group();
+            };
+            ws.onclose = () => {
+              clearInterval(this.__interval);
+              setTimeout(() => this.connect(), 3000);
+            };
+            ws.onerror = () => ws.close();
+          },
+          onGlobalClick(e) {
+            if (!this.activePopup) return;
+            const popup = document.getElementById(`popup-${this.activePopup}`);
+            const info = document.getElementById(`info-${this.activePopup}`);
+            const t = e.target;
+            if (popup && info && !popup.contains(t) && !info.contains(t)) this.activePopup = null;
+          },
+          async redirectNetwork(id) {
+            const data = await fetch(`/api/records/ping?uuid=${id}&hours=24`).then((r) => r.json()).catch(() => ({ data: { records: [], tasks: [] } }));
+            this.parseMonitorInfo(data, id);
+          },
+          parseMonitorInfo(raw, uuid) {
+            const records = raw?.data?.records || [];
+            const tasks = raw?.data?.tasks || [];
+            const grouped = {};
+            records.forEach((r) => { if (!grouped[r.task_id]) grouped[r.task_id] = []; grouped[r.task_id].push(r); });
+            const tSeries = [];
+            const tLegendData = [];
+            Object.keys(grouped).forEach((k, i) => {
+              const list = grouped[k].sort((a, b) => new Date(a.time).getTime() - new Date(b.time).getTime());
+              const task = tasks.find((x) => x.id === Number(k));
+              const lc = ["#5470c6", "#91cc75", "#fac858", "#ee6666", "#73c0de", "#3ba272", "#fc8452", "#9a60b4", "#ea7ccc"][i % 9];
+              const rgbaMarker = `rgba(${parseInt(lc.slice(1,3),16)},${parseInt(lc.slice(3,5),16)},${parseInt(lc.slice(5,7),16)},0.5)`;
+              const rgbaBar = `rgba(${parseInt(lc.slice(1,3),16)},${parseInt(lc.slice(3,5),16)},${parseInt(lc.slice(5,7),16)},0.35)`;
+              let loss = 0;
+              const dataArr = [];
+              const datal = [];
+              list.forEach((x) => {
+                const v = Math.round(x.value);
+                if (v > 0 && v < 300) dataArr.push([x.time, v]);
+                else {
+                  loss += 1;
+                  datal.push({ xAxis: x.time, label: { show: false }, emphasis: { disabled: true }, lineStyle: { type: "solid", color: rgbaBar } });
+                }
+              });
+              const lossRate = ((loss / Math.max(list.length, 1)) * 100).toFixed(1);
+              const legendName = `${task?.name || `Task-${k}`} ${lossRate}%`;
+              tLegendData.push(legendName);
+              tSeries.push({
+                name: legendName,
+                type: "line",
+                smooth: true,
+                symbol: "none",
+                data: dataArr,
+                markLine: { symbol: "none", symbolSize: 0, data: lossRate > 99 ? [] : datal },
+                markPoint: { data: [
+                  { type: "max", symbol: "pin", name: "Max", itemStyle: { color: rgbaMarker }, symbolSize: 30, label: { fontSize: 8 } },
+                  { type: "min", symbol: "pin", name: "Min", itemStyle: { color: rgbaMarker }, symbolSize: 30, label: { fontSize: 8, offset: [0, 7.5] }, symbolRotate: 180 },
+                ] },
+              });
+            });
+
+            if (!this.myChart) this.myChart = window.echarts.init(this.$refs.chartDom, document.documentElement.getAttribute("nz-theme") === "dark" ? "dark" : "");
+            const maxLegendsPerRowMobile = Number(localStorage.getItem("maxLegendsPerRowMobile") || 2);
+            const maxLegendsPerRowPc = Number(localStorage.getItem("maxLegendsPerRowPc") || 6);
+            const autoIncrement = Math.floor((Math.max(tLegendData.length, 1) - 1) / (this.isMobile ? maxLegendsPerRowMobile : maxLegendsPerRowPc)) * (this.isMobile ? 28 : 34);
+            const height = 520 + autoIncrement;
+            const gridTop = 60 + autoIncrement;
+            this.myChart.resize({ width: "auto", height });
+            this.myChart.clear();
+            this.myChart.setOption({
+              tooltip: {
+                trigger: "axis",
+                position: function(pt){ return [pt[0], "10%"]; },
+                formatter: function(params){
+                  let result = params[0].axisValueLabel + "<br />";
+                  params.forEach((item)=>{ result += item.marker + item.seriesName + ": " + Number(item.value[1]).toFixed(2) + " ms<br />"; });
+                  return result;
+                },
+                confine: true,
+                transitionDuration: 0,
+              },
+              legend: { top: "5%", data: tLegendData, textStyle: { fontSize: 14 } },
+              grid: { left: this.isMobile ? "8%" : "3.8%", right: this.isMobile ? "8%" : "3.8%", top: gridTop },
+              dataZoom: [{ type: "slider", start: 0, end: 100 }],
+              xAxis: { type: "time", boundaryGap: false },
+              yAxis: { type: "value", boundaryGap: false },
+              series: tSeries,
+            });
+          },
+          async togglePopup(event, id) {
+            this.activePopup = this.activePopup === id ? null : id;
+            if (!this.activePopup) return;
+            const raw = await fetch(`/api/records/ping?uuid=${id}&hours=24`).then((r) => r.json()).catch(() => ({ data: { records: [], tasks: [] } }));
+            const records = raw?.data?.records || [];
+            const tasks = raw?.data?.tasks || [];
+            const grouped = {};
+            records.forEach((r) => { if (!grouped[r.task_id]) grouped[r.task_id] = []; grouped[r.task_id].push(r); });
+            const series = [];
+            const legends = [];
+            Object.keys(grouped).forEach((k) => {
+              const list = grouped[k].sort((a, b) => new Date(a.time).getTime() - new Date(b.time).getTime());
+              const task = tasks.find((x) => x.id === Number(k));
+              const dataArr = list.filter((x) => x.value > 0 && x.value < 300).map((x) => [x.time, Math.round(x.value)]);
+              legends.push(`${task?.name || `Task-${k}`} ${(task?.loss || 0).toFixed(1)}%`);
+              series.push({ name: legends[legends.length-1], type: "line", smooth: true, symbol: "none", data: dataArr, connectNulls: true });
+            });
+            this.$nextTick(() => {
+              const domArr = this.$refs[`chart${id}`];
+              const dom = Array.isArray(domArr) ? domArr[0] : domArr;
+              if (!dom) return;
+              const c = window.echarts.init(dom, document.documentElement.getAttribute("nz-theme") === "dark" ? "dark" : "", { renderer: "canvas", useDirtyRect: false, height: 120 });
+              c.setOption({ tooltip: { show: true, trigger: "axis" }, legend: { show: true, data: legends, icon: "rect", textStyle: { fontSize: this.isMobile ? 10 : 9 } }, xAxis: { type: "time" }, yAxis: { type: "value" }, dataZoom: [{ show: false, type: "slider", start: 0, end: 100 }], series, grid: { top: 30, bottom: 20, left: 25, right: 12 } });
+            });
+          },
+          isActive(id) { return this.activePopup === id; },
+          closePopup(id) { this.activePopup = null; },
+          toFixed2(f) { return Number(f || 0).toFixed(2); },
+          isWindowsPlatform(str) { return String(str || "").includes("Windows"); },
+          getFontLogoClass(str) {
+            const s = String(str || "").toLowerCase();
+            const list = ["almalinux","alpine","aosc","apple","archlinux","archlabs","artix","budgie","centos","coreos","debian","deepin","devuan","docker","elementary","fedora","ferris","flathub","freebsd","gentoo","gnu-guix","illumos","kali-linux","linuxmint","mageia","mandriva","manjaro","nixos","openbsd","opensuse","pop-os","raspberry-pi","redhat","rocky-linux","sabayon","slackware","snappy","solus","tux","ubuntu","void","zorin"];
+            if (list.indexOf(s) > -1) return s;
+            if (s === "darwin") return "apple";
+            if (["openwrt","linux","immortalwrt"].indexOf(s) > -1) return "tux";
+            if (s === "amazon") return "redhat";
+            if (s === "arch") return "archlinux";
+            if (s.includes("opensuse")) return "opensuse";
+            return "";
+          },
+          group() { this.groups = this.groupingData(this.servers, "Tag"); this.$nextTick(() => window.$(".ui.accordion").accordion({ exclusive: false })); },
+          groupingData(data, field) {
+            const map = {}; const dest = [];
+            data.forEach((item) => {
+              if (!map[item[field]]) { dest.push({ [field]: item[field], data: [item] }); map[item[field]] = item; }
+              else dest.forEach((dItem) => { if (dItem[field] == item[field]) dItem.data.push(item); });
+            });
+            return dest;
+          },
+          formatPercent(live, used, total) {
+            const percent = live ? (parseInt(used / total * 100) || 0) : -1;
+            if (!this.cache[percent]) {
+              this.cache[percent] = { class: { ui: true, progress: true }, style: { "transition-duration": "300ms", "min-width": "unset", width: percent + "% !important" }, percent };
+              if (percent < 0) { this.cache[percent].style["background-color"] = "slategray"; this.cache[percent].class.offline = true; if (!live) this.cache[percent].percent = 0; }
+              else if (percent < 51) { this.cache[percent].style["background-color"] = "#0a94f2"; this.cache[percent].class.fine = true; }
+              else if (percent < 81) { this.cache[percent].style["background-color"] = "orange"; this.cache[percent].class.warning = true; }
+              else { this.cache[percent].style["background-color"] = "crimson"; this.cache[percent].class.error = true; }
+            }
+            return this.cache[percent];
+          },
+          secondToDate(s) { const d = Math.floor(s / 3600 / 24); if (d > 0) return d + "天"; const h = Math.floor(s / 3600 % 24); const m = Math.floor(s / 60 % 60); const sec = Math.floor(s % 60); return h + ":" + ("0" + m).slice(-2) + ":" + ("0" + sec).slice(-2); },
+          readableBytes(bytes) { if (!bytes) return "0B"; const i = Math.floor(Math.log(bytes) / Math.log(1024)); return parseFloat((bytes / Math.pow(1024, i)).toFixed(2)) + ["B", "K", "M", "G", "T", "P", "E", "Z", "Y"][i]; },
+          formatByteSize(bs) { const x = this.readableBytes(bs); return x !== "NaN undefined" ? x : "0B"; },
+          getK2Gb(bs) { bs = bs / 1024 / 1024 / 1024; if (bs >= 1) return Math.ceil(bs.toFixed(2)) + "GB"; bs = bs * 1024; return Math.ceil(bs.toFixed(2)) + "MB"; },
+        },
+      });
+      window.__nezhaVue = vm;
+    };
+
+    boot().catch(() => {});
+    return () => {
+      disposed = true;
+      if (window.__nezhaVue?.$destroy) {
+        window.__nezhaVue.$destroy();
+        window.__nezhaVue = undefined;
+      }
+    };
+  }, [location.pathname]);
+
+  return <div ref={rootRef} />;
+};
+
+export default NezhaThemePage;
+

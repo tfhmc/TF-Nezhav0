@@ -1,0 +1,51 @@
+name: Pack Theme Zip
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  pack-and-publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm install
+
+      - name: Build and pack theme
+        run: npm run pack
+
+      - name: Rename package
+        run: mv dist/theme.zip dist/komari-TF-Nezha.zip
+
+      - name: Upload workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: komari-TF-Nezha
+          path: dist/komari-TF-Nezha.zip
+          if-no-files-found: error
+
+      - name: Publish release asset
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: auto-theme-build
+          name: Auto Theme Build
+          body: Auto packaged from ${{ github.sha }}
+          files: dist/komari-TF-Nezha.zip
+          overwrite_files: true
+          make_latest: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
